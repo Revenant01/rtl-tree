@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rtl-tree"
+version = "0.1.0"
+description = "Show the module hierarchy of a Verilog/SystemVerilog project, with no setup"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { file = "LICENSE" }
+authors = [{ name = "Khaled Sh.M. Abdelaziz" }]
+keywords = ["verilog", "systemverilog", "rtl", "fpga", "asic", "hierarchy"]
+
+[project.urls]
+Repository = "https://github.com/Revenant01/rtl-tree"
+
+[project.scripts]
+rtl-tree = "rtl_tree:main"
+
+[tool.setuptools]
+py-modules = ["rtl_tree"]
