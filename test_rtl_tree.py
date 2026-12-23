@@ -150,7 +150,7 @@ class TestHierarchy(unittest.TestCase):
         src = LEAF + ('module mid; leaf u(.a(1)); BUFG b(); endmodule\n'
                       'module top; mid m(); mid n(); endmodule')
         strip = lambda ls: [re.sub('\033\\[[0-9;]*m', '', l) for l in ls]
-        for mode in ([], ['--block'], ['--block', '--depth', '1']):
+        for mode in (['--no-files'], ['--block'], ['--block', '--depth', '1']):
             plain = run(src, *mode)[0]
             colored = run(src, '--color', 'always', *mode)[0]
             self.assertIn('\033[', ''.join(colored))
