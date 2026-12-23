@@ -110,6 +110,29 @@ TOK_RE = re.compile(r"""
   | \S                              # anything else, one char
 """, re.X)
 
+# Terminal colors: one per hierarchy level, cycled; red is kept for [undefined].
+LEVEL_COLORS = ('36', '33', '35', '32', '34')  # cyan yellow magenta green blue
+ANSI_RE = re.compile(r'\033\[[0-9;]*m')
+COLOR = False
+
+
+def paint(text, code):
+    return '\033[%sm%s\033[0m' % (code, text) if COLOR and text else text
+
+
+def level_color(level):
+    return LEVEL_COLORS[level % len(LEVEL_COLORS)]
+
+
+def vlen(text):
+    """Visible width, ignoring color codes."""
+    return len(ANSI_RE.sub('', text))
+
+
+def pad(text, width):
+    return text + ' ' * (width - vlen(text))
+
+
 IDENT0 = re.compile(r'[A-Za-z_\\]')
 
 
@@ -288,26 +311,33 @@ def collect_files(path, exts):
     return sorted(files)
 
 
-def describe(mod, definfo, show_files=False):
+def describe(mod, definfo, show_files=False, level=0):
     """Module name plus its [file:line] or [undefined] tag."""
+    name = paint(mod, '1;' + level_color(level))
     if mod not in definfo:
-        return mod + '  [undefined]'
-    return '%s  [%s]' % (mod, definfo[mod]) if show_files else mod
+        return name + '  ' + paint('[undefined]', '1;31')
+    if show_files:
+        return name + '  ' + paint('[%s]' % definfo[mod], '2')
+    return name
 
 
 def walk_children(mod, prefix, out, children, definfo, show_files, max_depth,
                   trail):
     kids = children.get(mod, [])
+    level = len(trail)
+    color = level_color(level)
     for idx, it in enumerate(kids):
         last = idx == len(kids) - 1
         child = it['child']
-        label = '%s : %s' % (it['inst'], describe(child, definfo, show_files))
+        label = '%s : %s' % (it['inst'],
+                             describe(child, definfo, show_files, level))
         recursive = child in trail
         if recursive:
-            label += '  [recursive]'
-        out.append(prefix + ('└── ' if last else '├── ') + label)
-        if not recursive and (max_depth == 0 or len(trail) < max_depth):
-            walk_children(child, prefix + ('    ' if last else '│   '),
+            label += '  ' + paint('[recursive]', '2')
+        out.append(prefix + paint('└── ' if last else '├── ', color) + label)
+        if not recursive and (max_depth == 0 or level < max_depth):
+            walk_children(child, prefix + paint('    ' if last else '│   ',
+                                                color),
                           out, children, definfo, show_files, max_depth,
                           trail + (child,))
 
@@ -328,32 +358,35 @@ def join_boxes(boxes):
     for i in range(h):
         parts = []
         for b in boxes:
-            parts.append(b[i] if i < len(b) else ' ' * len(b[0]))
+            parts.append(b[i] if i < len(b) else ' ' * vlen(b[0]))
         lines.append(' '.join(parts))
     return lines
 
 
-def leaf_box(name):
-    w = len(name)
-    return ['┌' + '─' * (w + 2) + '┐',
-            '│ ' + name + ' │',
-            '└' + '─' * (w + 2) + '┘']
+def leaf_box(name, color):
+    w = vlen(name)
+    return [paint('┌' + '─' * (w + 2) + '┐', color),
+            paint('│ ', color) + name + paint(' │', color),
+            paint('└' + '─' * (w + 2) + '┘', color)]
 
 
 def render_block_box(mod, children, definfo, max_width, depth, trail=()):
     """Render one module as a box containing boxes of its children."""
     kids = children.get(mod, [])
+    level = len(trail)
+    color = level_color(level)
+    name = describe(mod, definfo, level=level)
     if not kids or mod in trail:
-        return leaf_box(describe(mod, definfo))
+        return leaf_box(name, color)
     if depth <= 0:  # collapsed: say how much is hidden inside
-        return leaf_box('%s  [+%d]' % (mod, len(kids)))
+        return leaf_box(name + '  ' + paint('[+%d]' % len(kids), '2'), color)
     subs = [render_block_box(it['child'], children, definfo, max_width,
                              depth - 1, trail + (mod,)) for it in kids]
     # pack child boxes into rows that fit the available width
     rows, cur, cur_w = [], [], 0
     avail = max_width - 4
     for s in subs:
-        w = len(s[0])
+        w = vlen(s[0])
         avail = max(avail, w)  # a child wider than the limit gets its own row
         if cur and cur_w + 1 + w > avail:
             rows.append(cur)
@@ -368,14 +401,14 @@ def render_block_box(mod, children, definfo, max_width, depth, trail=()):
         if row_lines:
             row_lines.append('')
         row_lines.extend(join_boxes(r))
-    inner_w = max([len(mod) + 2] + [len(l) + 2 for l in row_lines])
-    lines = ['┌' + '─' * inner_w + '┐',
-             '│ ' + mod.ljust(inner_w - 2) + ' │',
-             '│' + ' ' * inner_w + '│']
+    inner_w = max([vlen(name) + 2] + [vlen(l) + 2 for l in row_lines])
+    side, blank = paint('│', color), paint('│' + ' ' * inner_w + '│', color)
+    lines = [paint('┌' + '─' * inner_w + '┐', color),
+             side + ' ' + pad(name, inner_w - 2) + ' ' + side,
+             blank]
     for l in row_lines:
-        lines.append('│ ' + l.ljust(inner_w - 2) + ' │')
-    lines += ['│' + ' ' * inner_w + '│',
-              '└' + '─' * inner_w + '┘']
+        lines.append(side + ' ' + pad(l, inner_w - 2) + ' ' + side)
+    lines += [blank, paint('└' + '─' * inner_w + '┘', color)]
     return lines
 
 
@@ -501,6 +534,10 @@ def main(argv=None):
                          'instead of absolute')
     ap.add_argument('--ext', action='append', default=[],
                     help='extra file extension to scan (repeatable)')
+    ap.add_argument('--color', choices=('auto', 'always', 'never'),
+                    default='auto',
+                    help='color the tree and blocks by level (auto: only '
+                         'in a terminal; use always with less -R)')
     ap.add_argument('-q', '--quiet', action='store_true',
                     help='hide log lines and the summary')
     args = ap.parse_args(argv)
@@ -510,6 +547,13 @@ def main(argv=None):
         stream.reconfigure(encoding='utf-8')
     if hasattr(signal, 'SIGPIPE'):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # quiet `| head`
+
+    global COLOR
+    COLOR = (args.color == 'always' or args.color == 'auto'
+             and sys.stdout.isatty() and 'NO_COLOR' not in os.environ
+             and os.environ.get('TERM') != 'dumb')
+    if args.mermaid or args.json or args.list or args.where:
+        COLOR = False
 
     paths = args.paths or ['.']
     exts = {e.lower() if e.startswith('.') else '.' + e.lower()

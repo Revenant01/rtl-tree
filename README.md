@@ -46,6 +46,10 @@ rtl-tree rtl/ --mermaid > d.mmd   # Mermaid flowchart
 rtl-tree rtl/ --json > d.json     # for scripts
 ```
 
+In a terminal, each hierarchy level gets its own color, so you can follow a level
+down a deep tree. Color is off when the output goes to a file or pipe, or when
+`NO_COLOR` is set; use `--color always | less -R` to scroll a big tree in color.
+
 The result goes to stdout and messages go to stderr, so redirecting is safe.
 Add `-q` to hide the log lines, or see `rtl-tree --help` for every option.
 

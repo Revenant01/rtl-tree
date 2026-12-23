@@ -1,6 +1,7 @@
 """Run with: python3 -m unittest"""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -144,6 +145,18 @@ class TestHierarchy(unittest.TestCase):
         self.assertTrue(out[0].endswith('a.sv:5'), out)
         self.assertTrue(out[2].endswith('[undefined]'), out)
         self.assertEqual(run(src, '--where', 'BUFG')[0], ['top.b'])
+
+    def test_color(self):
+        src = LEAF + ('module mid; leaf u(.a(1)); BUFG b(); endmodule\n'
+                      'module top; mid m(); mid n(); endmodule')
+        strip = lambda ls: [re.sub('\033\\[[0-9;]*m', '', l) for l in ls]
+        for mode in ([], ['--block'], ['--block', '--depth', '1']):
+            plain = run(src, *mode)[0]
+            colored = run(src, '--color', 'always', *mode)[0]
+            self.assertIn('\033[', ''.join(colored))
+            self.assertEqual(strip(colored), plain)
+        self.assertNotIn('\033[', ''.join(run(src, '--color', 'always',
+                                               '--json')[0]))
 
     def test_quiet_and_encoding(self):
         out, err = run(LEAF + 'module top; leaf u(.a(1)); endmodule',
