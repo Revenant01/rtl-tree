@@ -24,8 +24,8 @@ Options:
   --mermaid           Print a Mermaid flowchart (paste into Obsidian/VS Code).
   --json              Print the hierarchy as JSON.
   --list              List every module with instance counts and definition.
-  --depth N           Tree depth (0 = unlimited); for --block: nesting
-                      levels (default 2, 1 = flat block diagram).
+  --depth N           Levels to show, 0 = unlimited. Default: unlimited for
+                      the tree, 2 for --block (1 = flat block diagram).
   --files             Show defining file:line next to each module
                       (on by default in tree output).
   --no-files          Hide the file:line info.
@@ -38,6 +38,7 @@ Output marks:
   [undefined]         Instantiated, but no definition was found in the scanned
                       files (vendor primitive, missing path, ...).
   [recursive]         The module instantiates itself; not expanded further.
+  [+N]                --block only: N instances inside, hidden by --depth.
 
 Notes / limitations:
   - Heuristic parser: nothing is elaborated. Generate loops and instance
@@ -342,8 +343,10 @@ def leaf_box(name):
 def render_block_box(mod, children, definfo, max_width, depth, trail=()):
     """Render one module as a box containing boxes of its children."""
     kids = children.get(mod, [])
-    if not kids or depth <= 0 or mod in trail:
+    if not kids or mod in trail:
         return leaf_box(describe(mod, definfo))
+    if depth <= 0:  # collapsed: say how much is hidden inside
+        return leaf_box('%s  [+%d]' % (mod, len(kids)))
     subs = [render_block_box(it['child'], children, definfo, max_width,
                              depth - 1, trail + (mod,)) for it in kids]
     # pack child boxes into rows that fit the available width
@@ -484,9 +487,9 @@ def main(argv=None):
                     help='print the hierarchy as JSON')
     ap.add_argument('--list', action='store_true',
                     help='list modules with instance count, users, location')
-    ap.add_argument('--depth', type=int, default=0,
-                    help='tree depth (0 = unlimited); block nesting '
-                         '(0 = default 2)')
+    ap.add_argument('--depth', type=int, default=None,
+                    help='levels to show (0 = unlimited; default: '
+                         'unlimited for the tree, 2 for --block)')
     fileg = ap.add_mutually_exclusive_group()
     fileg.add_argument('--files', action='store_true', default=True,
                        help='show defining file:line for each module '
@@ -631,7 +634,7 @@ def main(argv=None):
         for p in render_where(args.where, roots, children):
             print(p)
     elif args.block:
-        bd = args.depth if args.depth > 0 else 2
+        bd = 2 if args.depth is None else args.depth or 10 ** 6
         print('\n'.join(render_block(roots, children, definfo,
                                      args.width, bd)))
     elif args.mermaid:
@@ -640,7 +643,7 @@ def main(argv=None):
         print(json.dumps(to_json(roots, children, definfo), indent=2))
     else:
         print('\n'.join(render_tree(roots, children, definfo,
-                                    args.files, args.depth)))
+                                    args.files, args.depth or 0)))
 
     if not args.quiet:
         n_tops = len(roots)

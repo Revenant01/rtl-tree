@@ -40,7 +40,8 @@ rtl-tree rtl/ --top soc_top       # start from a specific module
 rtl-tree rtl/ --depth 2           # limit the depth
 rtl-tree rtl/ --where fifo        # find every instance of a module
 rtl-tree rtl/ --list              # inventory: instance count, users, location
-rtl-tree rtl/ --block             # block diagram in the terminal
+rtl-tree rtl/ --block             # block diagram, 2 levels deep
+rtl-tree rtl/ --block --depth 0   # block diagram of everything
 rtl-tree rtl/ --mermaid > d.mmd   # Mermaid flowchart
 rtl-tree rtl/ --json > d.json     # for scripts
 ```
@@ -84,6 +85,7 @@ $ rtl-tree picosoc/ picorv32.v --top icebreaker --block --width 70
 |---|---|
 | `[undefined]` | Instantiated, but not defined in the scanned files: a vendor primitive, or a path you forgot |
 | `[recursive]` | The module instantiates itself, so it is not expanded further |
+| `[+N]` | `--block` only: the box has N instances inside that `--depth` hides. Use `--depth 0` to show everything |
 
 ## Limitations
 

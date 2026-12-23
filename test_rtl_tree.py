@@ -132,6 +132,10 @@ class TestHierarchy(unittest.TestCase):
         self.assertEqual(tree(src, '--depth', '1'), ['top', '└── m : mid'])
         flat = run(src, '--block', '--depth', '1')[0]
         self.assertNotIn('leaf', ''.join(flat))
+        self.assertIn('│ mid  [+1] │', '\n'.join(flat))
+        full = '\n'.join(run(src, '--block', '--depth', '0')[0])
+        self.assertIn('│ leaf │', full)
+        self.assertNotIn('[+', full)
 
     def test_line_numbers_and_list(self):
         src = '/* a\nb */\n`define X \\\n  y\n' + LEAF + \
